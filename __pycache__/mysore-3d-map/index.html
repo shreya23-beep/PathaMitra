@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>PathaMitra — Mysuru Smart City Navigation &amp; Green-Wave Traffic</title>
+
+  <!-- Calligraphic Brand Display Font (gracefully falls back offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&amp;display=swap" rel="stylesheet" />
+
+  <!-- Local MapLibre GL JS v5 CSS (100% offline compatible) -->
+  <link href="vendor/maplibre-gl.css" rel="stylesheet" />
+
+  <!-- App Styles -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="pm-auth-locked">
+  <!-- Brand Logo Intro Splash Screen (Shown First -> Transitions to Login -> 3D Website) -->
+  <div class="pm-splash-screen" id="pm-splash-screen" role="dialog" aria-label="PathaMitra">
+    <div class="pm-splash-card">
+      <div class="pm-logo-frame xl">
+        <img src="assets/pathamitra-logo.jpg" class="pm-logo-img" alt="PathaMitra Logo" />
+      </div>
+      <div class="pm-brand-script pm-splash-title">PathaMitra</div>
+    </div>
+  </div>
+
+  <!-- Full-Screen 3D Map Canvas -->
+  <div id="map"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="loader-card">
+      <div class="loader-spinner"></div>
+      <div class="loader-title"><span class="pm-brand-script-inline">PathaMitra</span> · Mysuru 3D</div>
+      <div class="loader-sub">Initializing Smart City 3D Corridor, Green-Wave Signals &amp; Live Transit...</div>
+    </div>
+  </div>
+
+  <!-- PathaMitra Branded Top Navigation Bar -->
+  <header class="pm-navbar" id="pm-navbar">
+    <div class="pm-nav-left" id="pm-brand-home" title="Return to Mysuru Map View">
+      <div class="pm-logo-frame">
+        <img src="assets/pathamitra-logo.jpg" class="pm-logo-img" alt="PathaMitra Scooter Character Logo" />
+      </div>
+      <div class="pm-brand-copy">
+        <span class="pm-brand-script">PathaMitra</span>
+        <span class="pm-brand-tag">Smart City Corridor</span>
+      </div>
+    </div>
+    <nav class="pm-nav-right" aria-label="Primary sections">
+      <button type="button" class="pm-nav-pill" id="pm-nav-bus" data-view="bus">🚌 Bus</button>
+      <button type="button" class="pm-nav-pill" id="pm-nav-railway" data-view="railway">🚂 Railway</button>
+      <button type="button" class="pm-nav-pill" id="pm-nav-hazard" data-view="hazard">Hazard Report</button>
+      <button type="button" class="pm-nav-pill" id="pm-nav-chatbot" data-view="chatbot">PathaMitra AI Chatbot</button>
+      <span class="pm-auth-badge hidden" id="pm-auth-badge"></span>
+      <button type="button" class="pm-nav-signout hidden" id="pm-nav-signout">Sign Out</button>
+      <span class="pm-city-badge">Mysuru District</span>
+    </nav>
+  </header>
+
+  <!-- PathaMitra Front Page: Role-Based Login & Account Creation Portal -->
+  <div class="pm-login-modal" id="pm-login-modal" role="dialog" aria-modal="true" aria-labelledby="pm-login-title">
+    <div class="pm-login-card">
+      <div class="pm-login-head">
+        <div class="pm-login-brand">
+          <div class="pm-logo-frame lg">
+            <img src="assets/pathamitra-logo.jpg" class="pm-logo-img" alt="PathaMitra Logo" />
+          </div>
+          <div>
+            <div class="pm-brand-script" id="pm-login-title">PathaMitra</div>
+            <div class="pm-login-sub">Smart City Navigation · Login &amp; Account Portal</div>
+          </div>
+        </div>
+        <button type="button" class="pm-login-close hidden" id="pm-login-close" title="Close &amp; Return to Map">&times;</button>
+      </div>
+
+      <div class="pm-signed-in-banner hidden" id="pm-signed-in-banner">
+        <span id="pm-signed-in-summary">Signed in</span>
+        <button type="button" class="pm-signout-btn" id="pm-btn-signout">Sign Out</button>
+      </div>
+
+      <div class="pm-role-tabs" role="tablist">
+        <button type="button" class="pm-role-tab active" data-role="citizen">Citizen</button>
+        <button type="button" class="pm-role-tab" data-role="company">Company / Fleet</button>
+        <button type="button" class="pm-role-tab" data-role="hospital">Hospital / Ambulance</button>
+      </div>
+
+      <div class="pm-mode-switch" role="tablist">
+        <button type="button" class="pm-mode-btn active" id="pm-mode-login" data-auth-mode="login">Sign In</button>
+        <button type="button" class="pm-mode-btn" id="pm-mode-create" data-auth-mode="create">Create Account</button>
+      </div>
+
+      <!-- 1A. Citizen Sign In (Uses exact fixed password created during registration) -->
+      <form class="pm-role-pane" id="pm-pane-citizen-login">
+        <label class="pm-field-label" for="pm-cit-login-user">Mobile or Email</label>
+        <input type="text" class="pm-input" id="pm-cit-login-user" placeholder="e.g. 9845012345 or shreya@pathamitra.in" autocomplete="username" />
+        <label class="pm-field-label" for="pm-cit-login-pass">Password (Fixed at Account Creation)</label>
+        <input type="password" class="pm-input" id="pm-cit-login-pass" placeholder="Enter your fixed password" autocomplete="current-password" />
+        <button type="submit" class="pm-cta-emerald">Sign In &amp; Open 3D Map</button>
+      </form>
+
+      <!-- 1B. Citizen Create Account (Fixes password permanently in database) -->
+      <form class="pm-role-pane hidden" id="pm-pane-citizen-create">
+        <label class="pm-field-label" for="pm-cit-create-name">Full Name</label>
+        <input type="text" class="pm-input" id="pm-cit-create-name" placeholder="e.g. Ananya Rao" />
+        <label class="pm-field-label" for="pm-cit-create-user">Mobile or Email</label>
+        <input type="text" class="pm-input" id="pm-cit-create-user" placeholder="e.g. 9845012345 or ananya@gmail.com" />
+        <label class="pm-field-label" for="pm-cit-create-pass">Fix Password (Used for all future logins)</label>
+        <input type="password" class="pm-input" id="pm-cit-create-pass" placeholder="Min 4 characters" autocomplete="new-password" />
+        <label class="pm-field-label" for="pm-cit-create-confirm">Confirm Password</label>
+        <input type="password" class="pm-input" id="pm-cit-create-confirm" placeholder="Re-enter same password" autocomplete="new-password" />
+        <button type="submit" class="pm-cta-emerald">Create Citizen Account &amp; Enter Map</button>
+      </form>
+
+      <!-- 2A. Company / Fleet Sign In (Paid Companies Only + Unique Co-Worker ID, Username & Password) -->
+      <form class="pm-role-pane hidden" id="pm-pane-company-login">
+        <label class="pm-field-label" for="pm-company-search">Select Registered Company</label>
+        <div class="pm-company-picker" id="pm-company-picker">
+          <div class="pm-company-input-wrap">
+            <input type="text" class="pm-input" id="pm-company-search" placeholder="Search registered company..." autocomplete="off" />
+            <span class="pm-paid-pill paid" id="pm-company-selected-badge">Paid &amp; Active</span>
+          </div>
+          <div class="pm-company-dropdown hidden" id="pm-company-dropdown"></div>
+        </div>
+        <div class="pm-helper-note">Only Paid &amp; Active companies can sign in — unpaid companies show "Not paid by the company".</div>
+
+        <div class="pm-two-col">
+          <div>
+            <label class="pm-field-label" for="pm-worker-id">Worker ID (Per Person)</label>
+            <input type="text" class="pm-input" id="pm-worker-id" placeholder="e.g. INF-101" />
+          </div>
+          <div>
+            <label class="pm-field-label" for="pm-worker-username">Co-Worker Username</label>
+            <input type="text" class="pm-input" id="pm-worker-username" placeholder="e.g. rahul.k" autocomplete="username" />
+          </div>
+        </div>
+        <label class="pm-field-label" for="pm-worker-pass">Personal Worker Password</label>
+        <input type="password" class="pm-input" id="pm-worker-pass" placeholder="Unique password per co-worker (e.g. Rahul@101)" autocomplete="current-password" />
+        <button type="submit" class="pm-cta-emerald" id="pm-btn-worker-signin">Sign In as Company Worker</button>
+      </form>
+
+      <!-- 2B. Company / Fleet Create Account (Register Company Paid/Unpaid + Unique Co-Worker Credentials) -->
+      <form class="pm-role-pane hidden" id="pm-pane-company-create">
+        <div class="pm-two-col">
+          <div>
+            <label class="pm-field-label" for="pm-comp-create-name">Company Name</label>
+            <input type="text" class="pm-input" id="pm-comp-create-name" placeholder="e.g. Infosys Mysuru Campus Fleet" />
+          </div>
+          <div>
+            <label class="pm-field-label" for="pm-comp-create-paid">Company Payment Status</label>
+            <select class="pm-input" id="pm-comp-create-paid">
+              <option value="paid">Paid &amp; Active</option>
+              <option value="unpaid">Not Paid (Unpaid)</option>
+            </select>
+          </div>
+        </div>
+        <div class="pm-two-col">
+          <div>
+            <label class="pm-field-label" for="pm-comp-create-wid">Co-Worker ID (Unique)</label>
+            <input type="text" class="pm-input" id="pm-comp-create-wid" placeholder="e.g. INF-105" />
+          </div>
+          <div>
+            <label class="pm-field-label" for="pm-comp-create-user">Co-Worker Username</label>
+            <input type="text" class="pm-input" id="pm-comp-create-user" placeholder="e.g. kiran.p" />
+          </div>
+        </div>
+        <label class="pm-field-label" for="pm-comp-create-pass">Co-Worker Personal Password (Unique per person)</label>
+        <input type="password" class="pm-input" id="pm-comp-create-pass" placeholder="Must differ for every co-worker" autocomplete="new-password" />
+        <button type="submit" class="pm-cta-emerald">Register Co-Worker Account</button>
+      </form>
+
+      <!-- 3A. Hospital / Ambulance Sign In (Hospital Name, Ambulance Number & Mobile/Email) -->
+      <form class="pm-role-pane hidden" id="pm-pane-hospital-login">
+        <label class="pm-field-label" for="pm-hosp-login-name">Hospital Name</label>
+        <input type="text" class="pm-input" id="pm-hosp-login-name" placeholder="e.g. K.R. Hospital" />
+        <label class="pm-field-label" for="pm-hosp-login-amb">Ambulance Number</label>
+        <input type="text" class="pm-input" id="pm-hosp-login-amb" placeholder="e.g. KA-09-G-108" />
+        <label class="pm-field-label" for="pm-hosp-login-contact">Mobile or Email</label>
+        <input type="text" class="pm-input" id="pm-hosp-login-contact" placeholder="e.g. 9845099108 or ems@krhospital.in" />
+        <button type="submit" class="pm-cta-emerald">Sign In &amp; Open 3D Map</button>
+      </form>
+
+      <!-- 3B. Hospital / Ambulance Create Account (Hospital Name, Ambulance Number & Mobile/Email) -->
+      <form class="pm-role-pane hidden" id="pm-pane-hospital-create">
+        <label class="pm-field-label" for="pm-hosp-create-name">Hospital Name</label>
+        <input type="text" class="pm-input" id="pm-hosp-create-name" placeholder="e.g. Apollo BGS Hospital" />
+        <label class="pm-field-label" for="pm-hosp-create-amb">Ambulance Number</label>
+        <input type="text" class="pm-input" id="pm-hosp-create-amb" placeholder="e.g. KA-09-M-912" />
+        <label class="pm-field-label" for="pm-hosp-create-contact">Mobile or Email</label>
+        <input type="text" class="pm-input" id="pm-hosp-create-contact" placeholder="e.g. 9845099112 or dispatch@apollobgs.in" />
+        <button type="submit" class="pm-cta-emerald">Register Hospital Ambulance &amp; Open Map</button>
+      </form>
+
+      <div class="pm-auth-feedback hidden" id="pm-auth-feedback"></div>
+    </div>
+  </div>
+
+  <!-- Top-Left Google Maps Search & Filter Bar -->
+  <div class="top-left-stack" id="top-left-stack">
+    <div class="search-row">
+      <div class="search-box" id="search-box">
+        <button class="icon-btn brand-btn" id="btn-district-home" title="Mysuru District Overview">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+            <circle cx="12" cy="9" r="2.5"/>
+          </svg>
+        </button>
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Search circles (K.R. Circle), streets, layouts, villages in Mysuru..."
+          autocomplete="off"
+        />
+        <button class="icon-btn hidden" id="btn-clear-search" title="Clear search">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+        <div class="search-divider"></div>
+        <button class="icon-btn directions-trigger" id="btn-open-directions" title="Directions (A to B)">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+            <path d="M21.71 11.29l-9-9a1 1 0 0 0-1.42 0l-9 9a1 1 0 0 0 0 1.42l9 9a1 1 0 0 0 1.42 0l9-9a1 1 0 0 0 0-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 0 1 1-1h5V7.5l3.5 3.5-3.5 3.5z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Autocomplete Results Dropdown -->
+      <div class="search-results hidden" id="search-results"></div>
+    </div>
+
+    <!-- Category Directory Browser View -->
+    <div class="side-panel hidden" id="side-panel">
+      <!-- Place Details View -->
+      <div id="place-detail-view" class="panel-view hidden">
+        <div class="place-hero" id="place-hero">
+          <div class="place-hero-badge" id="place-category-badge">Traffic Signal</div>
+          <button class="close-panel-btn" id="btn-close-place" title="Close">&times;</button>
+          <div class="place-hero-title" id="place-title">Signal Details</div>
+          <div class="place-hero-sub" id="place-subtitle">Mysuru Junction</div>
+        </div>
+        <div class="place-body">
+          <div class="place-metrics">
+            <div class="metric-pill">
+              <span class="metric-label">Junction</span>
+              <span class="metric-val" id="place-taluk">Mysuru</span>
+            </div>
+            <div class="metric-pill">
+              <span class="metric-label">Elevation</span>
+              <span class="metric-val" id="place-elev">763 m</span>
+            </div>
+            <div class="metric-pill">
+              <span class="metric-label">GPS</span>
+              <span class="metric-val" id="place-coords">12.3039, 76.6547</span>
+            </div>
+          </div>
+          <p class="place-desc" id="place-desc"></p>
+
+          <!-- Circle Signal Sequence & Timer Control (Shown ONLY for Circles / Signal Junctions) -->
+          <div id="signal-control-box" class="signal-control-box hidden">
+            <div class="signal-box-head">
+              <div>
+                <div class="signal-box-title">Circle Signal Sequence</div>
+                <div class="signal-box-sub" id="signal-cycle-meta">1 Green at a time · Clockwise</div>
+              </div>
+              <span class="signal-cw-badge">&#8635; CW</span>
+            </div>
+            <div class="signal-junction-rows" id="signal-junction-rows"></div>
+            <div class="signal-bulk-inline">
+              <label for="input-junction-all-sec">All poles (sec):</label>
+              <input type="number" id="input-junction-all-sec" min="2" max="300" value="10" />
+              <button type="button" class="signal-apply-btn" id="btn-apply-junction-sec">Apply All</button>
+            </div>
+          </div>
+
+          <div class="place-actions">
+            <button class="primary-btn" id="btn-place-directions">
+              <span>Get Directions</span>
+            </button>
+            <button class="secondary-btn" id="btn-place-orbit">
+              <span>Fly In &amp; Orbit</span>
+            </button>
+          </div>
+          <div class="quick-from-row">
+            <button class="link-btn" id="btn-set-as-origin">Set as Starting Point</button>
+            <button class="hz-place-btn" id="btn-place-report-hazard">⚠️ Report Hazard Here</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Directions A-to-B View -->
+      <div id="directions-view" class="panel-view">
+      <div class="dir-header">
+          <div class="dir-header-title">
+            <strong>Travel &amp; Signal Corridor</strong>
+            <span class="dir-header-tag">Version 1</span>
+          </div>
+          <button class="close-panel-btn dark" id="btn-close-directions" title="Minimize / Expand Panel">&minus;</button>
+        </div>
+
+        <div class="dir-inputs">
+          <div class="dir-input-row">
+            <span class="dot origin-dot"></span>
+            <input type="text" id="dir-origin-input" placeholder="Choose pickup / starting point..." autocomplete="off" />
+            <button class="pick-map-btn gps-btn" id="btn-use-current-loc" title="Use My Current Location as Starting Point">📍 GPS</button>
+            <button class="pick-map-btn" id="btn-pick-origin" title="Pick Origin on Map">Pin</button>
+          </div>
+          <div class="dir-input-row">
+            <span class="dot dest-dot"></span>
+            <input type="text" id="dir-dest-input" placeholder="Choose destination in Mysuru..." autocomplete="off" />
+            <button class="pick-map-btn" id="btn-pick-dest" title="Pick Destination on Map">Pin</button>
+          </div>
+          <button class="swap-btn" id="btn-swap-route" title="Change / Reverse Travel Direction">&#8645;</button>
+          <div class="dir-direction-bar">
+            <div class="travel-modes">
+              <button class="mode-btn active" data-mode="driving" title="Car / Driving">Car</button>
+              <button class="mode-btn" data-mode="cycling" title="Bike / Cycle">Bike</button>
+              <button class="mode-btn" data-mode="walking" title="Walk">Walk</button>
+              <button type="button" class="mode-btn bus-col-trigger" id="btn-open-bus-col" title="Open Separate Bus Stops & Timings Column">🚌 Bus</button>
+            </div>
+            <button type="button" class="reverse-dir-btn" id="btn-reverse-dir" title="Reverse Origin and Destination to change travel direction">&#8646; Change Direction</button>
+          </div>
+        </div>
+
+        <div class="dir-autocomplete hidden" id="dir-autocomplete"></div>
+
+        <!-- Next Upcoming Traffic Signal Spotlight (shown once simulation starts) -->
+        <div class="next-signal-spotlight hidden" id="next-signal-spotlight">
+          <div class="next-signal-box idle" id="next-signal-box">
+            <div class="next-sig-lamps">
+              <span class="next-sig-lamp left" id="next-lamp-left" title="Red signal"></span>
+              <span class="next-sig-lamp right" id="next-lamp-right" title="Green signal"></span>
+            </div>
+            <div class="next-sig-countdown" id="next-sig-countdown">--s</div>
+            <div class="next-sig-status" id="next-sig-status">SELECT A ROUTE</div>
+          </div>
+          <div class="next-sig-meta" id="next-sig-meta">
+            Next: -- · cycle -- s (red left, green right)
+          </div>
+          <div class="next-sig-options">
+            <label class="next-sig-check">
+              <input type="checkbox" id="chk-colorblind-palette" />
+              <span>Colour-blind palette</span>
+            </label>
+            <label class="next-sig-check">
+              <input type="checkbox" id="chk-voice-tips" checked />
+              <span>Voice tips</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="route-summary-card" class="route-summary hidden">
+          <div class="route-stats">
+            <div>
+              <div class="route-duration" id="route-duration">-- min</div>
+              <div class="route-distance" id="route-distance">-- km · Real OSM Road</div>
+            </div>
+            <div class="route-sim-actions">
+              <button class="nav-start-btn" id="btn-start-nav">Start Simulation</button>
+              <button class="nav-stop-side-btn hidden" id="btn-stop-nav-side" title="Stop Simulation">Stop</button>
+              <button type="button" class="nav-exit-side-btn" id="btn-exit-nav-side" title="Clear Route &amp; Exit Navigation">Exit Nav</button>
+            </div>
+          </div>
+
+          <!-- Upcoming Traffic Signals Along Route (Shown after starting simulation) -->
+          <div id="route-signals-card" class="route-signals-card hidden">
+            <div class="route-signals-header">
+              <div class="route-signals-title">
+                <span class="signal-tag-dot green"></span>
+                <strong>Upcoming Signals (<span id="route-signals-count">0</span>)</strong>
+              </div>
+              <span class="route-signals-tag">Travel-Direction Only</span>
+            </div>
+            <div class="route-signals-sub">Showing ONLY oncoming traffic signal for your direction of travel. Other 3 directions hidden.</div>
+            <div id="route-signals-list" class="route-signals-list"></div>
+          </div>
+
+          <!-- Upcoming Railway Crossings & Gate Schedule Along Route -->
+          <div id="route-rails-card" class="route-rails-card hidden">
+            <div class="route-signals-header">
+              <div class="route-signals-title">
+                <span>🚂</span>
+                <strong>Railway Crossings (<span id="route-rails-count">0</span>)</strong>
+              </div>
+              <span class="route-rails-tag">Live Gate Timings</span>
+            </div>
+            <div class="route-signals-sub">Shows when each railway gate on your route closes &amp; opens.</div>
+            <div id="route-rails-list" class="route-signals-list"></div>
+          </div>
+
+          <div class="route-steps-list hidden" id="route-steps-list"></div>
+        </div>
+      </div>
+
+      <!-- Category Directory Browser View -->
+      <div id="directory-view" class="panel-view hidden">
+        <div class="dir-list-header">
+          <span id="directory-title">Mysuru Traffic Signals &amp; Junctions</span>
+          <button class="close-panel-btn dark" id="btn-close-directory">&times;</button>
+        </div>
+        <div class="signal-bulk-bar" id="signal-bulk-bar">
+          <span>All Signals Timer (sec):</span>
+          <input type="number" id="input-global-signal-sec" min="2" max="300" value="10" />
+          <button type="button" class="signal-apply-btn" id="btn-apply-global-signal-sec">Set All</button>
+        </div>
+        <div class="directory-items" id="directory-items"></div>
+      </div>
+
+      <!-- Dedicated Mysuru Bus Stops & Road-End Halts Block -->
+      <div id="bus-view" class="panel-view hidden">
+        <div class="dir-header">
+          <div class="dir-header-title">
+            <strong>🚌 Mysuru Bus Schedule</strong>
+          </div>
+          <button type="button" class="bus-back-btn" id="btn-bus-back">&larr; Back</button>
+        </div>
+        <div class="bus-col-sub">Includes official <strong>Main Bus Stops</strong> &amp; informal <strong>Road-End / Corner Halts</strong> with live arrivals.</div>
+        <div class="bus-filter-bar">
+          <button type="button" class="bus-filter-btn active" data-kind="all">All</button>
+          <button type="button" class="bus-filter-btn" data-kind="main">Main Stops</button>
+          <button type="button" class="bus-filter-btn" data-kind="informal">Road-End Halts</button>
+        </div>
+        <div class="bus-search-row">
+          <input type="text" id="input-bus-search" placeholder="Filter stop, road, or bus # (e.g. 201, VVCE)..." autocomplete="off" />
+          <label class="bus-pins-toggle" title="Toggle bus stop pins on map while browsing">
+            <input type="checkbox" id="chk-bus-map-pins" checked />
+            <span>Map Pins</span>
+          </label>
+        </div>
+        <div class="bus-stops-list" id="bus-stops-list"></div>
+      </div>
+
+      <!-- Separate Dedicated Mysuru Railway Stations & Crossing Gates Block -->
+      <div id="railway-view" class="panel-view hidden">
+        <div class="dir-header">
+          <div class="dir-header-title">
+            <strong>🚂 Mysuru Railway Stations &amp; Gates</strong>
+          </div>
+          <button type="button" class="bus-back-btn" id="btn-rail-back">&larr; Back</button>
+        </div>
+        <div class="pm-rail-live-strip" id="pm-rail-live-strip">Loading live railway gate timings...</div>
+        <div class="bus-col-sub">All <strong>10 Mysuru District Stations</strong> &amp; <strong>13 Live Level Crossing Gates</strong>.</div>
+        <div class="bus-filter-bar">
+          <button type="button" class="rail-filter-btn bus-filter-btn active" data-rkind="all">All</button>
+          <button type="button" class="rail-filter-btn bus-filter-btn" data-rkind="stations">🚉 Stations (10)</button>
+          <button type="button" class="rail-filter-btn bus-filter-btn" data-rkind="gates">🚧 Gates (13)</button>
+        </div>
+        <div class="bus-search-row">
+          <input type="text" id="input-rail-search" placeholder="Filter station code, area, or gate..." autocomplete="off" />
+        </div>
+        <div class="bus-stops-list" id="railway-items-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Right Speed & Active Navigation Block -->
+  <div class="nav-banner hidden" id="nav-banner">
+    <div class="nav-banner-main">
+      <div class="nav-turn-icon" id="nav-turn-icon">&#8593;</div>
+      <div class="nav-turn-text">
+        <div class="v1-nav-telemetry-row">
+          <div class="v1-speed-box">
+            <span class="v1-speed-label">SPEED:</span>
+            <strong class="v1-speed-val" id="v1-speed-val">42 km/h</strong>
+          </div>
+          <span class="v1-speed-badge green" id="v1-speed-status">MOVING IN APPROACH LANE</span>
+        </div>
+        <div class="nav-signal-widget hidden" id="nav-signal-widget">
+          <span>🚦 ONCOMING TRAVEL SIGNAL:</span>
+          <strong id="nav-signal-name">--</strong>
+          <span class="nav-sig-timer green" id="nav-signal-timer">● GREEN 15s</span>
+        </div>
+
+        <div class="nav-rail-widget hidden" id="nav-rail-widget">
+          <span class="nav-rail-title">🚂 RAIL GATE:</span>
+          <strong id="nav-rail-name">--</strong>
+          <span class="nav-rail-badge open" id="nav-rail-badge">OPEN</span>
+          <div class="nav-rail-times" id="nav-rail-times">Closes -- · Opens --</div>
+        </div>
+
+        <!-- Stable Green Wave Speed Advisor (GLOSA) -->
+        <div class="v1-advisory-box hidden" id="v1-advisory-box" title="Click to match recommended speed">
+          <div class="v1-advisory-pill">
+            <span class="v1-advisory-icon">⚡</span>
+            <span class="v1-advisory-title">ADVISORY SPEED FOR GREEN:</span>
+            <strong class="v1-advisory-val" id="v1-advisory-speed" title="Click to set simulation speed">35 km/h</strong>
+            <span class="v1-advisory-limit" id="v1-advisory-limit">Limit 40</span>
+            <button type="button" class="v1-apply-btn" id="btn-v1-apply-speed" title="Set car speed to recommended speed">Apply</button>
+          </div>
+          <div class="v1-advisory-sub" id="v1-advisory-note">Cruising at steady speed to clear green signal safely</div>
+        </div>
+
+        <div class="nav-step-instr" id="nav-step-instr">Head toward junction</div>
+        <div class="nav-step-dist" id="nav-step-dist">Follow route</div>
+      </div>
+    </div>
+    <div class="nav-banner-controls">
+      <div class="nav-eta-pill">
+        <span id="nav-remaining-time">12 min</span> · <span id="nav-remaining-dist">6.4 km</span>
+      </div>
+      <label class="nav-speed-input-wrap" title="Set car speed (km/h)">
+        <span>Speed:</span>
+        <input type="number" id="input-nav-kmh" min="5" max="80" step="1" value="30" />
+        <span>km/h</span>
+      </label>
+      <button class="nav-ctrl-btn" id="btn-nav-ask" title="Ask Signal Voice Assistant">🎙️ Ask</button>
+      <button class="nav-ctrl-btn active" id="btn-nav-voice" title="Toggle Voice Announcements">🔊 Voice ON</button>
+      <button class="nav-ctrl-btn" id="btn-nav-playpause">Pause</button>
+      <button class="nav-ctrl-btn" id="btn-nav-speed" title="Simulation Time Multiplier">1x</button>
+      <button class="nav-ctrl-btn active" id="btn-nav-cam">Top-Down Overhead</button>
+      <button class="nav-ctrl-btn nav-mobile-more-btn" id="btn-nav-mobile-more" title="Show/Hide Extra Navigation Controls">▾ Less</button>
+      <button class="nav-ctrl-btn danger" id="btn-nav-stop" title="Exit Navigation &amp; Clear Route">Exit Nav</button>
+    </div>
+  </div>
+
+  <!-- Map Pick Hint Toast -->
+  <div class="toast-banner hidden" id="toast-banner">Click anywhere on the 3D map...</div>
+
+  <!-- Floating Exit Navigation Button (Visible whenever a route is drawn on the map) -->
+  <button type="button" class="exit-nav-floating-btn hidden" id="btn-exit-nav-floating" title="Exit Navigation &amp; clear route from map">
+    &#10005; Exit Navigation
+  </button>
+
+  <!-- Top-Right Live District Telemetry Pill -->
+  <div class="telemetry-pill" id="telemetry-pill">
+    <div class="telem-row">
+      <span class="live-dot"></span>
+      <span id="telem-sim-counts">Simulating: 18 Vehicles · 6 Boats</span>
+    </div>
+    <div class="telem-sub" id="telem-cursor">
+      Hover map · Elev: 763 m · 12.3039°N, 76.6547°E
+    </div>
+  </div>
+
+  <!-- High-Contrast Driver Emergency Alert Banner (Hidden unless triggered) -->
+  <div class="emergency-driver-alert hidden" id="emergency-driver-alert" role="alert">
+    <span class="emerg-alert-icon" id="emerg-alert-icon">🚨</span>
+    <div class="emerg-alert-copy">
+      <div class="emerg-alert-title" id="emerg-alert-title">AMBULANCE APPROACHING — YIELD LEFT</div>
+    </div>
+    <span class="emerg-alert-dist" id="emerg-alert-dist">120 m</span>
+  </div>
+
+  <!-- Road Hazard / Blocked Detour Alert Banner -->
+  <div class="hazard-road-alert hidden" id="hazard-road-alert" role="alert">
+    <div class="hazard-alert-copy">
+      <div class="hazard-alert-title" id="hazard-alert-title">🚫 ROAD BLOCKED — DO NOT ENTER</div>
+      <div class="hazard-alert-sub" id="hazard-alert-sub">Govt Report forwarded · Direction changed</div>
+    </div>
+    <button type="button" class="hazard-alert-close" id="btn-close-hazard-alert" title="Dismiss">&times;</button>
+  </div>
+
+  <!-- Compact Emergency Ambulance Telemetry Pill (Glanceable ETA, Interrupt & Time Saved) -->
+  <div class="emergency-telemetry-pill hidden" id="emergency-telemetry-pill">
+    <div class="emerg-telem-top">
+      <span class="emerg-siren-dot"></span>
+      <span class="emerg-hosp-eta" id="emerg-hosp-eta">K.R. Hospital · ETA --</span>
+      <span class="emerg-saved-badge" id="emerg-time-saved">+0s saved</span>
+    </div>
+    <div class="emerg-telem-sub">
+      <span class="emerg-interrupt-chip" id="emerg-interrupt-chip">CV 0.97 · SCANNING</span>
+      <span id="emerg-relay-status">V2I Green Corridor Active</span>
+    </div>
+    <div class="emerg-corridor-nodes" id="emerg-corridor-nodes"></div>
+  </div>
+
+  <!-- Bottom-Left Google Maps Layers & 3D Simulation Dock -->
+  <div class="layers-dock">
+    <div class="layers-popover hidden" id="layers-popover">
+      <div class="popover-section">
+        <div class="popover-title">Map Style (3D Layers)</div>
+        <div class="style-grid">
+          <button class="style-card active" data-style="google">
+            <span class="swatch swatch-google"></span>
+            <span>Google 3D</span>
+          </button>
+          <button class="style-card" data-style="pastel">
+            <span class="swatch swatch-pastel"></span>
+            <span>Illustrated 3D</span>
+          </button>
+          <button class="style-card" data-style="satellite">
+            <span class="swatch swatch-sat"></span>
+            <span>Satellite 3D</span>
+          </button>
+          <button class="style-card" data-style="night">
+            <span class="swatch swatch-night"></span>
+            <span>Night 3D</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="popover-section">
+        <div class="popover-title">Atmosphere &amp; Sun</div>
+        <div class="time-pills">
+          <button class="time-pill active" data-time="day">Daylight</button>
+          <button class="time-pill" data-time="sunset">Golden Hour</button>
+          <button class="time-pill" data-time="night">Night</button>
+        </div>
+      </div>
+
+      <div class="popover-section">
+        <div class="popover-title">3D World &amp; Simulation</div>
+        <label class="toggle-row">
+          <span>3D OSM Buildings</span>
+          <input type="checkbox" id="chk-buildings" checked />
+        </label>
+        <label class="toggle-row">
+          <span>3D Elevation Terrain</span>
+          <input type="checkbox" id="chk-terrain" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Hero 3D Landmarks (Palace, Temples)</span>
+          <input type="checkbox" id="chk-landmarks" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Live Vehicles, Buses &amp; Boats</span>
+          <input type="checkbox" id="chk-simulation" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Traffic Signals (Live 3D)</span>
+          <input type="checkbox" id="chk-signals" checked />
+        </label>
+        <label class="toggle-row">
+          <span>9 Taluk &amp; District Borders</span>
+          <input type="checkbox" id="chk-taluks" checked />
+        </label>
+        <div class="slider-row">
+          <span>Terrain Exaggeration: <strong id="terrain-exag-val">1.6x</strong></span>
+          <input type="range" id="slider-terrain" min="1.0" max="3.0" step="0.2" value="1.6" />
+        </div>
+      </div>
+    </div>
+
+    <button class="layers-fab" id="btn-layers-toggle" title="Map Styles, 3D Terrain &amp; Simulation Settings">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+        <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+        <polyline points="2 17 12 22 22 17"/>
+        <polyline points="2 12 12 17 22 12"/>
+      </svg>
+      <span>Layers &amp; 3D</span>
+    </button>
+  </div>
+
+  <!-- Ask Me Chatbot Dock (Bottom-Right beside Map Controls) -->
+  <div class="chatbot-dock" id="chatbot-dock">
+    <div class="chatbot-panel hidden" id="chatbot-panel">
+      <div class="chatbot-head">
+        <div class="chatbot-head-title">
+          <span class="chatbot-dot"></span>
+          <strong>PathaMitra AI Chatbot</strong>
+        </div>
+        <div class="chatbot-head-actions">
+          <select id="chatbot-lang-select" class="chatbot-lang-select" title="Local Language &amp; Voice Translation">
+            <option value="en">EN · English</option>
+            <option value="kn">ಕನ್ನಡ · Kannada</option>
+            <option value="hi">हिन्दी · Hindi</option>
+            <option value="ta">தமிழ் · Tamil</option>
+            <option value="te">తెలుగు · Telugu</option>
+            <option value="ml">മലയാളം · Malayalam</option>
+          </select>
+          <button type="button" class="chatbot-icon-btn" id="btn-chatbot-mute" title="Toggle Signal &amp; Assistant Voice">🔊</button>
+          <button type="button" class="chatbot-icon-btn" id="btn-chatbot-close" title="Minimize">&times;</button>
+        </div>
+      </div>
+      <div class="chatbot-messages" id="chatbot-messages">
+        <div class="chat-msg bot">
+          Hi! I'm your PathaMitra AI driving companion — ask me about routes, buses, signals, restaurants, weather, daily news, amazing facts, your feelings, or say "play music" / "open Spotify"!
+        </div>
+      </div>
+      <div class="chatbot-quick-chips" id="chatbot-quick-chips">
+        <button type="button" class="chat-chip" data-chip-key="signals" data-q="How many upcoming signals are there?">Upcoming signals?</button>
+        <button type="button" class="chat-chip" data-chip-key="trip" data-q="My travel details">Trip summary</button>
+        <button type="button" class="chat-chip" data-chip-key="weather" data-q="How is the weather today?">🌦️ Weather</button>
+        <button type="button" class="chat-chip" data-chip-key="music" data-q="Play relaxing music on Spotify">🎵 Play music</button>
+        <button type="button" class="chat-chip" data-chip-key="news" data-q="Read today's daily news aloud">🔊 Read news</button>
+        <button type="button" class="chat-chip" data-chip-key="fact" data-q="Tell me an amazing discovery fact">🤯 Amazing fact</button>
+        <button type="button" class="chat-chip" data-chip-key="kannada" data-q="Translate where is the bus stop to Kannada">🇮🇳 Kannada phrase</button>
+        <button type="button" class="chat-chip" data-chip-key="speed" data-q="Recommended speed">Speed?</button>
+        <button type="button" class="chat-chip" data-chip-key="reverse" data-q="Reverse direction">Change direction</button>
+      </div>
+      <form class="chatbot-input-row" id="chatbot-form">
+        <input type="text" id="chatbot-input" placeholder="Chat, play music, check weather, facts, routes..." autocomplete="off" />
+        <button type="button" class="chatbot-mic-btn" id="btn-chatbot-mic" title="Voice Question (Single Ask)">🎙️</button>
+        <button type="submit" class="chatbot-send-btn" id="btn-chatbot-send">Send</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Compact Emergency Ambulance Dispatch Toggle (Bottom-Right beside Ask Me) -->
+  <div class="emergency-dock" id="emergency-dock">
+    <button type="button" class="emergency-fab" id="btn-emergency-dispatch" title="Dispatch Emergency Ambulance & V2I Green Corridor Preemption">
+      <span class="emerg-fab-icon">🚑</span>
+      <span class="emerg-btn-text">Dispatch Ambulance</span>
+    </button>
+  </div>
+
+  <!-- Citizen-to-Government Road Hazard Reporter (Fallen Tree, Pipe Break, Flood, Dam Breach) -->
+  <div class="hazard-dock" id="hazard-dock">
+    <div class="hazard-popover hidden" id="hazard-popover">
+      <div class="hazard-pop-head">
+        <strong>🏛️ Report Road Hazard to Govt</strong>
+        <button type="button" class="hazard-pop-close" id="btn-hazard-close">&times;</button>
+      </div>
+      <div class="hazard-pop-sub">Choose hazard type, then <strong>click the exact location on the map</strong> to block the road &amp; notify Govt.</div>
+      <div class="hazard-type-grid" id="hazard-type-grid">
+        <button type="button" class="hz-type-btn active" data-type="fallen_tree">🌳 Fallen Tree</button>
+        <button type="button" class="hz-type-btn" data-type="pipe_leak">🚰 Broken Pipe / Leak</button>
+        <button type="button" class="hz-type-btn" data-type="waterlogging">🌊 Rain Flood</button>
+        <button type="button" class="hz-type-btn" data-type="dam_break">⚠️ Dam / Bund Breach</button>
+      </div>
+      <div class="hazard-picked-loc hidden" id="hazard-picked-loc"></div>
+      <div class="hazard-action-row">
+        <button type="button" class="hz-primary-btn" id="btn-report-pick">📍 Click Location on Map</button>
+        <button type="button" class="hz-secondary-btn hidden" id="btn-report-selected">🚧 Report Here</button>
+        <button type="button" class="hz-secondary-btn" id="btn-report-ahead" title="Block road ahead on active route">On Route</button>
+      </div>
+      <div class="hazard-gov-receipt hidden" id="hazard-gov-receipt"></div>
+      <div class="hazard-list-head">
+        <span>Active Blocked Roads</span>
+        <button type="button" class="hz-clear-all-btn" id="btn-clear-hazards">Clear All</button>
+      </div>
+      <div class="hazard-active-list" id="hazard-active-list">
+        <div class="hz-empty-msg">No active road blocks reported.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom-Right Google Maps Camera Controls -->
+  <div class="map-controls-dock">
+    <div class="ctrl-group">
+      <button class="ctrl-btn" id="btn-district-fit" title="Zoom to Entire Mysuru District">District</button>
+      <button class="ctrl-btn" id="btn-toggle-3d" title="Toggle 3D Tilt / 2D Top-Down">3D</button>
+      <button class="ctrl-btn" id="btn-reset-north" title="Reset Compass North">N</button>
+      <button class="ctrl-btn" id="btn-zoom-in" title="Zoom In">+</button>
+      <button class="ctrl-btn" id="btn-zoom-out" title="Zoom Out">&minus;</button>
+    </div>
+  </div>
+
+  <!-- Local Vendor Libraries (100% offline + file:// compatible) -->
+  <script src="vendor/maplibre-gl.js"></script>
+  <script src="vendor/three.min.js"></script>
+
+  <!-- App Modules -->
+  <script src="js/mysore-data.js"></script>
+  <script src="js/mysore-osm-data.js"></script>
+  <script src="js/mysore-signals.js"></script>
+  <script src="js/offline-world.js"></script>
+  <script src="js/landmarks-3d.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/railway.js"></script>
+  <script src="js/routing.js"></script>
+  <script src="js/hazards.js"></script>
+  <script src="js/bus.js"></script>
+  <script src="js/emergency.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/companion.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

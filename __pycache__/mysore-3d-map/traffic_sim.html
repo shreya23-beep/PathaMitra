@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mysuru 3D Map · Travel-Direction Traffic Signal Simulation</title>
+
+  <!-- Local MapLibre GL JS v5 (100% Offline, Zero Network Calls) -->
+  <link rel="stylesheet" href="vendor/maplibre-gl.css" />
+  
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+
+    #map {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Top Control Overlay Header */
+    .top-bar {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      z-index: 20;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, #3b82f6, #06b6d4);
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
+    }
+
+    .brand-text h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      color: #f1f5f9;
+      line-height: 1.2;
+    }
+
+    .brand-text p {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    .controls-cluster {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .select-wrapper {
+      position: relative;
+    }
+
+    select.corridor-select {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      padding: 7px 28px 7px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      outline: none;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+      transition: all 0.2s ease;
+    }
+
+    select.corridor-select:hover {
+      border-color: #38bdf8;
+      background: #273549;
+    }
+
+    .select-arrow {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      width: 0;
+      height: 0;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-top: 5px solid #94a3b8;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: #1e293b;
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .btn:hover {
+      background: #334155;
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .btn-primary {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #1d4ed8;
+    }
+
+    .btn-accent {
+      background: #0d9488;
+      border-color: #14b8a6;
+      color: #ffffff;
+    }
+
+    .btn-accent:hover {
+      background: #0f766e;
+    }
+
+    /* Live Telemetry Card (Bottom Left) */
+    .telemetry-card {
+      position: absolute;
+      bottom: 24px;
+      left: 20px;
+      width: 320px;
+      background: rgba(15, 23, 42, 0.90);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5);
+      z-index: 20;
+    }
+
+    .telemetry-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+
+    .telemetry-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #94a3b8;
+    }
+
+    .overhead-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 10px;
+      background: rgba(14, 165, 233, 0.2);
+      color: #38bdf8;
+      border: 1px solid rgba(14, 165, 233, 0.4);
+    }
+
+    .metric-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .metric-label {
+      color: #94a3b8;
+    }
+
+    .metric-value {
+      font-weight: 600;
+      color: #f1f5f9;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .signal-direction-notice {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      font-size: 11px;
+      line-height: 1.4;
+      color: #bfdbfe;
+    }
+
+    .signal-direction-notice strong {
+      color: #60a5fa;
+    }
+
+    /* Live Traffic Signal Marker On Map */
+    .signal-marker-container {
+      position: relative;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .signal-post-wrapper {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .signal-head {
+      width: 22px;
+      height: 48px;
+      background: #111827;
+      border: 2px solid #374151;
+      border-radius: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-around;
+      padding: 4px 0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6), inset 0 1px 2px rgba(255, 255, 255, 0.1);
+    }
+
+    .lamp {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #1f2937;
+      transition: all 0.2s ease;
+    }
+
+    .lamp.red-on {
+      background: #ef4444;
+      box-shadow: 0 0 10px #ef4444, 0 0 20px #ef4444;
+    }
+
+    .lamp.green-on {
+      background: #10b981;
+      box-shadow: 0 0 10px #10b981, 0 0 20px #10b981;
+    }
+
+    .signal-pole-stick {
+      width: 4px;
+      height: 16px;
+      background: #4b5563;
+      border-radius: 0 0 2px 2px;
+    }
+
+    /* LIVE INDICATOR AND COUNTDOWN TIMER TAG (Right next to signal) */
+    .signal-tag-callout {
+      position: absolute;
+      left: 28px;
+      top: 50%;
+      transform: translateY(-50%);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      border: 2px solid;
+      animation: pulse-border 1.5s infinite;
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    .signal-tag-callout.green {
+      background: rgba(6, 78, 59, 0.94);
+      border-color: #10b981;
+      color: #34d399;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.4);
+    }
+
+    .signal-tag-callout.red {
+      background: rgba(127, 29, 29, 0.94);
+      border-color: #ef4444;
+      color: #f87171;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.4);
+    }
+
+    .signal-tag-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .signal-tag-callout.green .signal-tag-dot {
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
+
+    .signal-tag-callout.red .signal-tag-dot {
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+    }
+
+    @keyframes pulse-border {
+      0%, 100% {
+        transform: translateY(-50%) scale(1);
+      }
+      50% {
+        transform: translateY(-50%) scale(1.04);
+      }
+    }
+
+    /* Vehicle Marker */
+    .car-marker {
+      position: relative;
+      width: 22px;
+      height: 38px;
+      transition: transform 0.05s linear;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.6));
+    }
+
+    .car-body {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 60%, #0369a1 100%);
+      border-radius: 8px 8px 6px 6px;
+      border: 1.5px solid #ffffff;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 3px 0;
+    }
+
+    .car-windshield {
+      width: 14px;
+      height: 7px;
+      background: rgba(15, 23, 42, 0.85);
+      border-radius: 3px 3px 1px 1px;
+    }
+
+    .car-roof {
+      width: 12px;
+      height: 9px;
+      background: #0284c7;
+      border-radius: 2px;
+    }
+
+    .car-rear-window {
+      width: 14px;
+      height: 5px;
+      background: rgba(15, 23, 42, 0.75);
+      border-radius: 1px 1px 2px 2px;
+    }
+
+    .car-headlights {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 32px;
+      height: 14px;
+      background: radial-gradient(ellipse at bottom, rgba(254, 240, 138, 0.5) 0%, transparent 75%);
+      pointer-events: none;
+    }
+
+    /* Stop Line Decal */
+    .stop-line-banner {
+      position: absolute;
+      bottom: 24px;
+      right: 20px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 11px;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .indicator-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 11px;
+    }
+
+    .indicator-pill.green {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .indicator-pill.red {
+      background: rgba(239, 68, 68, 0.2);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <!-- Fullscreen Map Container -->
+  <div id="map"></div>
+
+  <!-- Top Controls Bar -->
+  <div class="top-bar">
+    <div class="brand-title">
+      <div class="brand-badge">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ffffff" stroke-width="2.5">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+          <circle cx="12" cy="9" r="2.5"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>Mysuru 3D Map · Travel-Direction Signal Simulation</h1>
+        <p>100% Offline · Top-Down Overhead View · Filtered Directional Signal Only</p>
+      </div>
+    </div>
+
+    <div class="controls-cluster">
+      <!-- Corridor & Direction Selector -->
+      <div class="select-wrapper">
+        <select id="corridor-select" class="corridor-select" title="Choose simulated road corridor and movement direction">
+          <option value="sayyaji-south" selected>↓ Sayyaji Rao Rd · Heading South (to K.R. Circle)</option>
+          <option value="sayyaji-north">↑ Sayyaji Rao Rd · Heading North (to K.R. Circle)</option>
+          <option value="urs-east">→ D. Devaraja Urs Rd · Heading East (to K.R. Circle)</option>
+          <option value="albert-west">← Albert Victor Rd · Heading West (to K.R. Circle)</option>
+          <option value="hardinge-east">→ Albert Victor Rd · Heading East (to Hardinge Circle)</option>
+        </select>
+        <div class="select-arrow"></div>
+      </div>
+
+      <!-- Play / Pause Button -->
+      <button id="btn-play" class="btn btn-primary" title="Play or pause movement">
+        <span id="play-icon">⏸</span> <span id="play-text">Pause</span>
+      </button>
+
+      <!-- Toggle Signal State -->
+      <button id="btn-toggle-signal" class="btn btn-accent" title="Manually flip signal between Green and Red to test vehicle response">
+        ⚡ Switch Light
+      </button>
+
+      <!-- Simulation Speed -->
+      <button id="btn-speed" class="btn" title="Cycle simulation speed">
+        Speed: <strong id="speed-text">1.0x</strong>
+      </button>
+
+      <!-- Reset Position -->
+      <button id="btn-restart" class="btn" title="Restart simulation from beginning of corridor">
+        ↺ Restart
+      </button>
+    </div>
+  </div>
+
+  <!-- Live Telemetry Card (Bottom Left) -->
+  <div class="telemetry-card">
+    <div class="telemetry-header">
+      <span class="telemetry-title">Movement &amp; Signal HUD</span>
+      <span class="overhead-badge">TOP-DOWN 3D</span>
+    </div>
+
+    <div class="metric-row">
+      <span class="metric-label">Road Corridor</span>
+      <span class="metric-value" id="hud-road">Sayyaji Rao Road</span>
+    </div>
+
+    <div class="metric-row">
+      <span class="metric-label">Travel Direction</span>
+      <span class="metric-value" id="hud-direction">Southbound (178°)</span>
+    </div>
+
+    <div class="metric-row">
+      <span class="metric-label">Approaching Junction</span>
+      <span class="metric-value" id="hud-junction">K.R. Circle</span>
+    </div>
+
+    <div class="metric-row">
+      <span class="metric-label">Travel-Direction Signal</span>
+      <span class="metric-value" id="hud-signal-name">North Approach</span>
+    </div>
+
+    <div class="metric-row">
+      <span class="metric-label">Live Signal State</span>
+      <span id="hud-signal-status" class="indicator-pill green">● GREEN 15s</span>
+    </div>
+
+    <div class="metric-row">
+      <span class="metric-label">Vehicle Velocity</span>
+      <span class="metric-value" id="hud-speed">36 km/h</span>
+    </div>
+
+    <div class="metric-row">
+      <span class="metric-label">Distance to Stop Line</span>
+      <span class="metric-value" id="hud-distance">48 m</span>
+    </div>
+
+    <div class="signal-direction-notice">
+      Showing <strong>Travel-Direction Signal ONLY</strong>.<br>
+      The other 3 signals at this 4-way junction are hidden as required.
+    </div>
+  </div>
+
+  <!-- Status Info Banner (Bottom Right) -->
+  <div class="stop-line-banner">
+    <span>Vehicle Behavior:</span>
+    <strong id="hud-behavior-status" style="color: #38bdf8;">Cruising towards signal</strong>
+  </div>
+
+  <!-- Local Map Scripts -->
+  <script src="vendor/maplibre-gl.js"></script>
+  <script src="js/offline-world.js"></script>
+  <script src="js/mysore-signals.js"></script>
+  <script src="js/mysore-osm-data.js"></script>
+
+  <script>
+    /**
+     * Top-Down Overhead 3D Map Simulation Controller
+     * Focuses strictly on:
+     * 1. Top-Down / Overhead 3D view of the local map.
+     * 2. Simulating movement along a road in a specific direction.
+     * 3. Showing ONLY the traffic signal for the direction of movement (other 3 hidden).
+     * 4. Displaying a live green or red indicator with countdown timer right next to that signal.
+     */
+
+    // --- CORRIDOR DEFINITIONS ---
+    // High-resolution real road waypoints + Junction + Travel-Direction Signal ID
+    const CORRIDORS = {
+      'sayyaji-south': {
+        name: 'Sayyaji Rao Road (Southbound)',
+        road: 'Sayyaji Rao Road',
+        directionName: 'Southbound (178°)',
+        junctionName: 'K.R. Circle (Krishnaraja Circle)',
+        junctionCenter: [76.65308, 12.30879],
+        // Facing Southbound traffic entering KR Circle from North:
+        activeSignalId: 'junc-2-cw-4', // North Signal #4 [76.653038, 12.309002]
+        activeSignalLabel: 'North Approach (Southbound)',
+        stopDistanceMeters: 18,
+        waypoints: [
+          [76.65210, 12.31212],
+          [76.65236, 12.31133],
+          [76.65281, 12.30995],
+          [76.65297, 12.30933],
+          [76.65304, 12.30905], // Stop line before North Signal
+          [76.65308, 12.30879], // K.R. Circle Center
+          [76.65312, 12.30855],
+          [76.65298, 12.30785],
+          [76.65292, 12.30720],
+          [76.65288, 12.30600]
+        ]
+      },
+      'sayyaji-north': {
+        name: 'Sayyaji Rao Road (Northbound)',
+        road: 'Sayyaji Rao Road',
+        directionName: 'Northbound (358°)',
+        junctionName: 'K.R. Circle (Krishnaraja Circle)',
+        junctionCenter: [76.65308, 12.30879],
+        // Facing Northbound traffic entering KR Circle from South:
+        activeSignalId: 'junc-2-cw-2', // South Signal #2 [76.653023, 12.308581]
+        activeSignalLabel: 'South Approach (Northbound)',
+        stopDistanceMeters: 18,
+        waypoints: [
+          [76.65288, 12.30600],
+          [76.65292, 12.30720],
+          [76.65298, 12.30785],
+          [76.65302, 12.30850], // Stop line before South Signal
+          [76.65308, 12.30879], // K.R. Circle Center
+          [76.65304, 12.30905],
+          [76.65297, 12.30933],
+          [76.65281, 12.30995],
+          [76.65236, 12.31133],
+          [76.65210, 12.31212]
+        ]
+      },
+      'urs-east': {
+        name: 'D. Devaraja Urs Road (Eastbound)',
+        road: 'D. Devaraja Urs Road',
+        directionName: 'Eastbound (92°)',
+        junctionName: 'K.R. Circle (Krishnaraja Circle)',
+        junctionCenter: [76.65308, 12.30879],
+        // Facing Eastbound traffic entering KR Circle from West:
+        activeSignalId: 'junc-2-cw-3', // West Signal #3 [76.652861, 12.308813]
+        activeSignalLabel: 'West Approach (Eastbound)',
+        stopDistanceMeters: 18,
+        waypoints: [
+          [76.64950, 12.30890],
+          [76.65080, 12.30888],
+          [76.65201, 12.30886],
+          [76.65251, 12.30885],
+          [76.65280, 12.30883], // Stop line before West Signal
+          [76.65308, 12.30879], // K.R. Circle Center
+          [76.65331, 12.30874],
+          [76.65414, 12.30860],
+          [76.65524, 12.30841],
+          [76.65600, 12.30830]
+        ]
+      },
+      'albert-west': {
+        name: 'Albert Victor Road (Westbound)',
+        road: 'Albert Victor Road',
+        directionName: 'Westbound (272°)',
+        junctionName: 'K.R. Circle (Krishnaraja Circle)',
+        junctionCenter: [76.65308, 12.30879],
+        // Facing Westbound traffic entering KR Circle from East:
+        activeSignalId: 'junc-2-cw-1', // East Signal #1 [76.653297, 12.308752]
+        activeSignalLabel: 'East Approach (Westbound)',
+        stopDistanceMeters: 18,
+        waypoints: [
+          [76.65600, 12.30830],
+          [76.65524, 12.30841],
+          [76.65414, 12.30860],
+          [76.65345, 12.30872], // Stop line before East Signal
+          [76.65308, 12.30879], // K.R. Circle Center
+          [76.65280, 12.30883],
+          [76.65251, 12.30885],
+          [76.65201, 12.30886],
+          [76.65080, 12.30888],
+          [76.64950, 12.30890]
+        ]
+      },
+      'hardinge-east': {
+        name: 'Albert Victor Rd → Hardinge Circle (Eastbound)',
+        road: 'Albert Victor Road / Mirza Road',
+        directionName: 'Eastbound (95°)',
+        junctionName: 'Hardinge Circle (Jayachamaraja Wadiyar)',
+        junctionCenter: [76.66011, 12.30717],
+        // Facing Eastbound traffic entering Hardinge Circle from West:
+        activeSignalId: 'junc-1-cw-3', // West Signal #3 [76.659811, 12.30726]
+        activeSignalLabel: 'West Approach (Eastbound)',
+        stopDistanceMeters: 20,
+        waypoints: [
+          [76.65650, 12.30820],
+          [76.65780, 12.30775],
+          [76.65880, 12.30745],
+          [76.65965, 12.30728], // Stop line before West Signal
+          [76.66011, 12.30717], // Hardinge Circle Center
+          [76.66060, 12.30700],
+          [76.66160, 12.30670],
+          [76.66260, 12.30640]
+        ]
+      }
+    };
+
+    // Haversine distance in meters
+    function getDistanceMeters(p1, p2) {
+      const R = 6371000;
+      const dLat = (p2[1] - p1[1]) * Math.PI / 180;
+      const dLon = (p2[0] - p1[0]) * Math.PI / 180;
+      const a = Math.sin(dLat/2)**2 + Math.cos(p1[1]*Math.PI/180) * Math.cos(p2[1]*Math.PI/180) * Math.sin(dLon/2)**2;
+      return 2 * R * Math.asin(Math.sqrt(a));
+    }
+
+    // Bearing in degrees
+    function getBearing(p1, p2) {
+      const dLon = (p2[0] - p1[0]) * Math.PI / 180;
+      const lat1 = p1[1] * Math.PI / 180;
+      const lat2 = p2[1] * Math.PI / 180;
+      const y = Math.sin(dLon) * Math.cos(lat2);
+      const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    // --- APPLICATION STATE ---
+    let currentCorridorKey = 'sayyaji-south';
+    let currentCorridor = CORRIDORS[currentCorridorKey];
+
+    // Vehicle progress along waypoints (0 to 1)
+    let vehicleT = 0; 
+    let isPlaying = true;
+    let simSpeed = 1.0;
+
+    // Traffic Signal State (Strictly for the current travel direction)
+    let signalState = 'GREEN'; // 'GREEN' | 'RED'
+    let countdownSec = 15;     // Live seconds countdown
+    const DURATION_GREEN = 16;
+    const DURATION_RED = 12;
+
+    // Map & Markers
+    let map = null;
+    let vehicleMarker = null;
+    let signalMarker = null;
+    let stopLineGeojsonSource = null;
+
+    // Initialize 100% Offline MapLibre in Top-Down / Overhead Mode
+    function initMap() {
+      // Build offline style directly from MysoreOfflineWorld
+      const styleObj = MysoreOfflineWorld.buildOfflineStyle('google');
+
+      map = new maplibregl.Map({
+        container: 'map',
+        style: styleObj,
+        center: currentCorridor.junctionCenter,
+        zoom: 17.8,
+        pitch: 0,      // Overhead / Top-down view
+        bearing: 0,    // North-up overhead view
+        maxPitch: 20   // Keep strict overhead perspective
+      });
+
+      map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
+
+      map.on('load', () => {
+        // Add road track highlight layer for the current corridor
+        map.addSource('corridor-track', {
+          type: 'geojson',
+          data: {
+            type: 'Feature',
+            geometry: {
+              type: 'LineString',
+              coordinates: currentCorridor.waypoints
+            }
+          }
+        });
+
+        map.addLayer({
+          id: 'corridor-track-line',
+          type: 'line',
+          source: 'corridor-track',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': '#0284c7',
+            'line-width': 8,
+            'line-opacity': 0.4
+          }
+        });
+
+        // Initialize Vehicle and Direction Signal
+        setupCorridor(currentCorridorKey);
+
+        // Start animation loop and 1-second countdown interval
+        requestAnimationFrame(animateLoop);
+        setInterval(tickCountdown, 1000);
+      });
+    }
+
+    // Setup active corridor: creates the travel-direction signal and hides all other directions
+    function setupCorridor(key) {
+      currentCorridorKey = key;
+      currentCorridor = CORRIDORS[key];
+      vehicleT = 0;
+
+      // Update corridor track geometry on map
+      if (map && map.getSource('corridor-track')) {
+        map.getSource('corridor-track').setData({
+          type: 'Feature',
+          geometry: {
+            type: 'LineString',
+            coordinates: currentCorridor.waypoints
+          }
+        });
+      }
+
+      // Find the specific signal pole corresponding to this movement direction
+      const signalsList = typeof MYSORE_SIGNALS !== 'undefined' ? MYSORE_SIGNALS : [];
+      const activePole = signalsList.find(s => s.id === currentCorridor.activeSignalId) || {
+        id: currentCorridor.activeSignalId,
+        name: currentCorridor.activeSignalLabel,
+        coords: currentCorridor.waypoints[4]
+      };
+
+      // Remove existing signal marker if any
+      if (signalMarker) {
+        signalMarker.remove();
+        signalMarker = null;
+      }
+
+      // CREATE THE SINGLE TRAVEL-DIRECTION SIGNAL MARKER
+      // (All other 3 signal poles of the junction are strictly omitted)
+      const el = document.createElement('div');
+      el.className = 'signal-marker-container';
+      el.innerHTML = `
+        <div class="signal-post-wrapper">
+          <div class="signal-head">
+            <div class="lamp ${signalState === 'RED' ? 'red-on' : ''}" id="lamp-red"></div>
+            <div class="lamp ${signalState === 'GREEN' ? 'green-on' : ''}" id="lamp-green"></div>
+          </div>
+          <div class="signal-pole-stick"></div>
+        </div>
+        <!-- RIGHT NEXT TO THE SIGNAL: LIVE GREEN/RED INDICATOR AND COUNTDOWN -->
+        <div class="signal-tag-callout ${signalState.toLowerCase()}" id="signal-callout">
+          <span class="signal-tag-dot"></span>
+          <span id="callout-text">● ${signalState} ${countdownSec}s</span>
+        </div>
+      `;
+
+      signalMarker = new maplibregl.Marker({
+        element: el,
+        anchor: 'bottom'
+      })
+      .setLngLat(activePole.coords)
+      .addTo(map);
+
+      // Create vehicle marker if not existing
+      if (!vehicleMarker) {
+        const vEl = document.createElement('div');
+        vEl.className = 'car-marker';
+        vEl.id = 'vehicle-element';
+        vEl.innerHTML = `
+          <div class="car-headlights"></div>
+          <div class="car-body">
+            <div class="car-windshield"></div>
+            <div class="car-roof"></div>
+            <div class="car-rear-window"></div>
+          </div>
+        `;
+
+        vehicleMarker = new maplibregl.Marker({
+          element: vEl,
+          anchor: 'center'
+        })
+        .setLngLat(currentCorridor.waypoints[0])
+        .addTo(map);
+      }
+
+      // Fly map overhead to the corridor
+      map.flyTo({
+        center: currentCorridor.junctionCenter,
+        zoom: 17.8,
+        pitch: 0,
+        bearing: 0,
+        duration: 900
+      });
+
+      updateHUD();
+    }
+
+    // Tick countdown every second
+    function tickCountdown() {
+      if (!isPlaying) return;
+
+      countdownSec--;
+      if (countdownSec <= 0) {
+        // Toggle phase
+        if (signalState === 'GREEN') {
+          signalState = 'RED';
+          countdownSec = DURATION_RED;
+        } else {
+          signalState = 'GREEN';
+          countdownSec = DURATION_GREEN;
+        }
+      }
+
+      updateSignalDisplay();
+      updateHUD();
+    }
+
+    // Refresh the signal callout right next to the pole
+    function updateSignalDisplay() {
+      const redLamp = document.getElementById('lamp-red');
+      const greenLamp = document.getElementById('lamp-green');
+      const callout = document.getElementById('signal-callout');
+      const calloutText = document.getElementById('callout-text');
+
+      if (redLamp && greenLamp) {
+        if (signalState === 'RED') {
+          redLamp.classList.add('red-on');
+          greenLamp.classList.remove('green-on');
+        } else {
+          redLamp.classList.remove('red-on');
+          greenLamp.classList.add('green-on');
+        }
+      }
+
+      if (callout && calloutText) {
+        callout.className = `signal-tag-callout ${signalState.toLowerCase()}`;
+        calloutText.textContent = `● ${signalState} ${countdownSec}s`;
+      }
+    }
+
+    // Calculate position and bearing along waypoints given t in [0, 1]
+    function getInterpolatedPoint(waypoints, t) {
+      if (!waypoints || waypoints.length < 2) return { lngLat: [76.65308, 12.30879], bearing: 0, segIdx: 0 };
+      const numSegs = waypoints.length - 1;
+      const scaled = Math.min(Math.max(t * numSegs, 0), numSegs - 0.0001);
+      const segIdx = Math.floor(scaled);
+      const segT = scaled - segIdx;
+
+      const p1 = waypoints[segIdx];
+      const p2 = waypoints[segIdx + 1];
+
+      const lng = p1[0] + (p2[0] - p1[0]) * segT;
+      const lat = p1[1] + (p2[1] - p1[1]) * segT;
+      const bearing = getBearing(p1, p2);
+
+      return { lngLat: [lng, lat], bearing, segIdx };
+    }
+
+    // Main continuous simulation loop
+    let lastTimestamp = performance.now();
+
+    function animateLoop(now) {
+      const dt = Math.min((now - lastTimestamp) / 1000, 0.1);
+      lastTimestamp = now;
+
+      if (isPlaying) {
+        // Waypoint coordinates
+        const pts = currentCorridor.waypoints;
+        const currentPos = getInterpolatedPoint(pts, vehicleT);
+
+        // Distance to the junction stop point (located around waypoint index 4)
+        const stopPoint = pts[4];
+        const distToStop = getDistanceMeters(currentPos.lngLat, stopPoint);
+        const isApproachingSignal = currentPos.segIdx < 4;
+
+        let currentSpeedKmh = 36;
+        let behaviorText = 'Cruising towards signal';
+
+        // Check red light stopping condition
+        if (isApproachingSignal && signalState === 'RED' && distToStop < currentCorridor.stopDistanceMeters) {
+          // Slow down and stop before the line
+          currentSpeedKmh = 0;
+          behaviorText = `Stopped at Red Light (Waiting for GREEN in ${countdownSec}s)`;
+        } else {
+          if (signalState === 'GREEN' && isApproachingSignal && distToStop < currentCorridor.stopDistanceMeters) {
+            behaviorText = 'Proceeding through Green Light';
+          } else if (!isApproachingSignal) {
+            behaviorText = 'Continuing through junction corridor';
+          }
+
+          // Advance vehicle
+          const progressRate = (0.045 * simSpeed) / (pts.length * 0.7);
+          vehicleT += progressRate * dt;
+
+          if (vehicleT >= 1.0) {
+            // Loop back to start
+            vehicleT = 0;
+          }
+        }
+
+        // Update vehicle marker on map
+        const updatedPos = getInterpolatedPoint(pts, vehicleT);
+        if (vehicleMarker) {
+          vehicleMarker.setLngLat(updatedPos.lngLat);
+          const vEl = document.getElementById('vehicle-element');
+          if (vEl) {
+            vEl.style.transform = `rotate(${updatedPos.bearing}deg)`;
+          }
+        }
+
+        // Update HUD metrics
+        document.getElementById('hud-speed').textContent = `${Math.round(currentSpeedKmh)} km/h`;
+        document.getElementById('hud-distance').textContent = isApproachingSignal ? `${Math.round(distToStop)} m` : 'Passed';
+        document.getElementById('hud-behavior-status').textContent = behaviorText;
+      }
+
+      requestAnimationFrame(animateLoop);
+    }
+
+    // Update HUD information elements
+    function updateHUD() {
+      document.getElementById('hud-road').textContent = currentCorridor.road;
+      document.getElementById('hud-direction').textContent = currentCorridor.directionName;
+      document.getElementById('hud-junction').textContent = currentCorridor.junctionName;
+      document.getElementById('hud-signal-name').textContent = currentCorridor.activeSignalLabel;
+
+      const statusEl = document.getElementById('hud-signal-status');
+      if (statusEl) {
+        statusEl.className = `indicator-pill ${signalState.toLowerCase()}`;
+        statusEl.textContent = `● ${signalState} ${countdownSec}s`;
+      }
+    }
+
+    // --- EVENT LISTENERS ---
+    // Corridor selector change
+    document.getElementById('corridor-select').addEventListener('change', (e) => {
+      setupCorridor(e.target.value);
+    });
+
+    // Play / Pause toggle
+    const btnPlay = document.getElementById('btn-play');
+    const playIcon = document.getElementById('play-icon');
+    const playText = document.getElementById('play-text');
+
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      if (isPlaying) {
+        playIcon.textContent = '⏸';
+        playText.textContent = 'Pause';
+        btnPlay.classList.add('btn-primary');
+      } else {
+        playIcon.textContent = '▶';
+        playText.textContent = 'Play';
+        btnPlay.classList.remove('btn-primary');
+      }
+    });
+
+    // Manual Signal Flip
+    document.getElementById('btn-toggle-signal').addEventListener('click', () => {
+      if (signalState === 'GREEN') {
+        signalState = 'RED';
+        countdownSec = DURATION_RED;
+      } else {
+        signalState = 'GREEN';
+        countdownSec = DURATION_GREEN;
+      }
+      updateSignalDisplay();
+      updateHUD();
+    });
+
+    // Speed Cycle: 1x -> 2x -> 4x -> 1x
+    const btnSpeed = document.getElementById('btn-speed');
+    const speedText = document.getElementById('speed-text');
+    btnSpeed.addEventListener('click', () => {
+      if (simSpeed === 1.0) simSpeed = 2.0;
+      else if (simSpeed === 2.0) simSpeed = 4.0;
+      else simSpeed = 1.0;
+      speedText.textContent = `${simSpeed.toFixed(1)}x`;
+    });
+
+    // Restart Corridor
+    document.getElementById('btn-restart').addEventListener('click', () => {
+      vehicleT = 0;
+    });
+
+    // Initialize application on page load
+    window.addEventListener('DOMContentLoaded', initMap);
+  </script>
+</body>
+</html>

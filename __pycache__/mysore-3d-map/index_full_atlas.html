@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mysuru District 3D Maps &amp; Live Simulation</title>
+
+  <!-- Local MapLibre GL JS v5 CSS (100% offline compatible) -->
+  <link href="vendor/maplibre-gl.css" rel="stylesheet" />
+
+  <!-- App Styles -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Full-Screen 3D Map Canvas -->
+  <div id="map"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="loader-card">
+      <div class="loader-spinner"></div>
+      <div class="loader-title">Loading Mysuru District 3D</div>
+      <div class="loader-sub">Initializing OpenStreetMap 3D vectors, terrain elevation &amp; landmarks...</div>
+    </div>
+  </div>
+
+  <!-- Top-Left Google Maps Search & Filter Bar -->
+  <div class="top-left-stack" id="top-left-stack">
+    <div class="search-row">
+      <div class="search-box" id="search-box">
+        <button class="icon-btn brand-btn" id="btn-district-home" title="Mysuru District Overview">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+            <circle cx="12" cy="9" r="2.5"/>
+          </svg>
+        </button>
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Search circles (K.R. Circle), streets, layouts, villages in Mysuru..."
+          autocomplete="off"
+        />
+        <button class="icon-btn hidden" id="btn-clear-search" title="Clear search">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+        <div class="search-divider"></div>
+        <button class="icon-btn directions-trigger" id="btn-open-directions" title="Directions (A to B)">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+            <path d="M21.71 11.29l-9-9a1 1 0 0 0-1.42 0l-9 9a1 1 0 0 0 0 1.42l9 9a1 1 0 0 0 1.42 0l9-9a1 1 0 0 0 0-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 0 1 1-1h5V7.5l3.5 3.5-3.5 3.5z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Autocomplete Results Dropdown -->
+      <div class="search-results hidden" id="search-results"></div>
+    </div>
+
+    <!-- Google Maps Category Chips -->
+    <div class="category-chips" id="category-chips">
+      <button class="chip active" data-cat="all">All Places</button>
+      <button class="chip" data-cat="signal">Traffic Signals (206)</button>
+      <button class="chip" data-cat="circle">Circles (109)</button>
+      <button class="chip" data-cat="taluk">9 Taluks</button>
+      <button class="chip" data-cat="heritage">Heritage &amp; Temples</button>
+      <button class="chip" data-cat="urban">Mysuru Layouts</button>
+      <button class="chip" data-cat="poi">Hospitals &amp; Colleges</button>
+      <button class="chip" data-cat="lake">Lakes &amp; Dams</button>
+      <button class="chip" data-cat="nature">Hills &amp; Wildlife</button>
+      <button class="chip" data-cat="transport">Tech &amp; Transit</button>
+      <button class="chip" data-cat="village">Towns &amp; Villages</button>
+    </div>
+
+    <!-- Collapsible Left Panel (Place Card OR Directions Panel OR Explorer List) -->
+    <div class="side-panel hidden" id="side-panel">
+      <!-- Place Details View -->
+      <div id="place-detail-view" class="panel-view hidden">
+        <div class="place-hero" id="place-hero">
+          <div class="place-hero-badge" id="place-category-badge">Heritage</div>
+          <button class="close-panel-btn" id="btn-close-place" title="Close">&times;</button>
+          <div class="place-hero-title" id="place-title">Mysore Palace</div>
+          <div class="place-hero-sub" id="place-subtitle">Royal Heritage Landmark</div>
+        </div>
+        <div class="place-body">
+          <div class="place-metrics">
+            <div class="metric-pill">
+              <span class="metric-label">Taluk</span>
+              <span class="metric-val" id="place-taluk">Mysuru</span>
+            </div>
+            <div class="metric-pill">
+              <span class="metric-label">Elevation</span>
+              <span class="metric-val" id="place-elev">763 m</span>
+            </div>
+            <div class="metric-pill">
+              <span class="metric-label">GPS</span>
+              <span class="metric-val" id="place-coords">12.3039, 76.6547</span>
+            </div>
+          </div>
+          <p class="place-desc" id="place-desc"></p>
+
+          <!-- Clockwise Traffic Signal Timer & Live Sequence Control -->
+          <div id="signal-control-box" class="signal-control-box hidden">
+            <div class="signal-box-head">
+              <div>
+                <div class="signal-box-title">Clockwise Signal Sequence</div>
+                <div class="signal-box-sub" id="signal-cycle-meta">1 Green at a time · Clockwise</div>
+              </div>
+              <span class="signal-cw-badge">&#8635; CW</span>
+            </div>
+            <div class="signal-junction-rows" id="signal-junction-rows"></div>
+            <div class="signal-bulk-inline">
+              <label for="input-junction-all-sec">All poles (sec):</label>
+              <input type="number" id="input-junction-all-sec" min="2" max="300" value="10" />
+              <button type="button" class="signal-apply-btn" id="btn-apply-junction-sec">Apply All</button>
+            </div>
+          </div>
+
+          <div class="place-actions">
+            <button class="primary-btn" id="btn-place-directions">
+              <span>Directions</span>
+            </button>
+            <button class="secondary-btn" id="btn-place-orbit">
+              <span>3D Orbit</span>
+            </button>
+            <button class="secondary-btn accent-btn" id="btn-place-street">
+              <span>Street Drive</span>
+            </button>
+          </div>
+          <div class="quick-from-row">
+            <button class="link-btn" id="btn-set-as-origin">Set as Starting Point</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Directions A-to-B View -->
+      <div id="directions-view" class="panel-view hidden">
+        <div class="dir-header">
+          <div class="travel-modes">
+            <button class="mode-btn active" data-mode="driving" title="Drive (Car / Bus)">Car</button>
+            <button class="mode-btn" data-mode="cycling" title="Two-Wheeler / Cycle">Bike</button>
+            <button class="mode-btn" data-mode="walking" title="Walk">Walk</button>
+          </div>
+          <button class="close-panel-btn dark" id="btn-close-directions" title="Close Directions">&times;</button>
+        </div>
+
+        <div class="dir-inputs">
+          <div class="dir-input-row">
+            <span class="dot origin-dot"></span>
+            <input type="text" id="dir-origin-input" placeholder="Choose starting point or click map..." autocomplete="off" />
+            <button class="pick-map-btn" id="btn-pick-origin" title="Pick Origin on Map">Pin</button>
+          </div>
+          <div class="dir-input-row">
+            <span class="dot dest-dot"></span>
+            <input type="text" id="dir-dest-input" placeholder="Choose destination in Mysuru District..." autocomplete="off" />
+            <button class="pick-map-btn" id="btn-pick-dest" title="Pick Destination on Map">Pin</button>
+          </div>
+          <button class="swap-btn" id="btn-swap-route" title="Swap Origin &amp; Destination">&#8645;</button>
+        </div>
+
+        <div class="dir-autocomplete hidden" id="dir-autocomplete"></div>
+
+        <div class="dir-presets">
+          <span class="presets-label">Popular Routes:</span>
+          <button class="preset-pill" data-from="mysore-railway-station" data-to="mysore-palace">Station → Palace (Sayyaji Rao Rd · K.R. Circle)</button>
+          <button class="preset-pill" data-from="mysore-palace" data-to="hardinge-circle">Palace → Hardinge Circle</button>
+          <button class="preset-pill" data-from="mysore-palace" data-to="chamundi-hill">Palace → Chamundi Hill</button>
+          <button class="preset-pill" data-from="mysore-palace" data-to="krs-brindavan">Palace → KRS</button>
+        </div>
+
+        <div id="route-summary-card" class="route-summary hidden">
+          <div class="route-stats">
+            <div>
+              <div class="route-duration" id="route-duration">-- min</div>
+              <div class="route-distance" id="route-distance">-- km · via Real OSM Roads</div>
+            </div>
+            <button class="nav-start-btn" id="btn-start-nav">Start 3D Nav</button>
+          </div>
+
+          <!-- Upcoming Traffic Signals Along Route (Travel Direction Only) -->
+          <div id="route-signals-card" class="route-signals-card">
+            <div class="route-signals-header">
+              <div class="route-signals-title">
+                <span class="signal-tag-dot green"></span>
+                <strong>Upcoming Traffic Signals (<span id="route-signals-count">0</span>)</strong>
+              </div>
+              <span class="route-signals-tag">Travel-Direction Only</span>
+            </div>
+            <div class="route-signals-sub">Showing only the approach signal facing your direction of travel · Ticking live in real time</div>
+            <div id="route-signals-list" class="route-signals-list"></div>
+          </div>
+
+          <div class="route-steps-list" id="route-steps-list"></div>
+        </div>
+      </div>
+
+      <!-- Category Directory Browser View -->
+      <div id="directory-view" class="panel-view hidden">
+        <div class="dir-list-header">
+          <span id="directory-title">All Mysuru District Locations</span>
+          <button class="close-panel-btn dark" id="btn-close-directory">&times;</button>
+        </div>
+        <div class="signal-bulk-bar hidden" id="signal-bulk-bar">
+          <span>All Signals Timer (sec):</span>
+          <input type="number" id="input-global-signal-sec" min="2" max="300" value="10" />
+          <button type="button" class="signal-apply-btn" id="btn-apply-global-signal-sec">Set All</button>
+        </div>
+        <div class="directory-items" id="directory-items"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Center Active Turn-by-Turn Navigation Banner -->
+  <div class="nav-banner hidden" id="nav-banner">
+    <div class="nav-banner-main">
+      <div class="nav-turn-icon" id="nav-turn-icon">&#8593;</div>
+      <div class="nav-turn-text">
+        <div class="nav-step-dist" id="nav-step-dist">In 300 m</div>
+        <div class="nav-step-instr" id="nav-step-instr">Head toward Chamundi Hill Road</div>
+        <div class="nav-signal-widget hidden" id="nav-signal-widget">
+          <span>🚦 Next Signal:</span>
+          <strong id="nav-signal-name">--</strong>
+          <span class="nav-sig-timer green" id="nav-signal-timer">● GREEN 15s</span>
+        </div>
+      </div>
+    </div>
+    <div class="nav-banner-controls">
+      <div class="nav-eta-pill">
+        <span id="nav-remaining-time">12 min</span> · <span id="nav-remaining-dist">6.4 km</span>
+      </div>
+      <button class="nav-ctrl-btn" id="btn-nav-playpause">Pause</button>
+      <button class="nav-ctrl-btn" id="btn-nav-speed">3x</button>
+      <button class="nav-ctrl-btn active" id="btn-nav-cam">3D Chase</button>
+      <button class="nav-ctrl-btn danger" id="btn-nav-stop">Exit</button>
+    </div>
+  </div>
+
+  <!-- Map Pick Hint Toast -->
+  <div class="toast-banner hidden" id="toast-banner">Click anywhere on the 3D map...</div>
+
+  <!-- Top-Right Live District Telemetry Pill -->
+  <div class="telemetry-pill" id="telemetry-pill">
+    <div class="telem-row">
+      <span class="live-dot"></span>
+      <span id="telem-sim-counts">Simulating: 18 Vehicles · 6 Boats</span>
+    </div>
+    <div class="telem-sub" id="telem-cursor">
+      Hover map · Elev: 763 m · 12.3039°N, 76.6547°E
+    </div>
+  </div>
+
+  <!-- Bottom-Left Google Maps Layers & 3D Simulation Dock -->
+  <div class="layers-dock">
+    <div class="layers-popover hidden" id="layers-popover">
+      <div class="popover-section">
+        <div class="popover-title">Map Style (3D Layers)</div>
+        <div class="style-grid">
+          <button class="style-card active" data-style="google">
+            <span class="swatch swatch-google"></span>
+            <span>Google 3D</span>
+          </button>
+          <button class="style-card" data-style="pastel">
+            <span class="swatch swatch-pastel"></span>
+            <span>Illustrated 3D</span>
+          </button>
+          <button class="style-card" data-style="satellite">
+            <span class="swatch swatch-sat"></span>
+            <span>Satellite 3D</span>
+          </button>
+          <button class="style-card" data-style="night">
+            <span class="swatch swatch-night"></span>
+            <span>Night 3D</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="popover-section">
+        <div class="popover-title">Atmosphere &amp; Sun</div>
+        <div class="time-pills">
+          <button class="time-pill active" data-time="day">Daylight</button>
+          <button class="time-pill" data-time="sunset">Golden Hour</button>
+          <button class="time-pill" data-time="night">Night</button>
+        </div>
+      </div>
+
+      <div class="popover-section">
+        <div class="popover-title">3D World &amp; Simulation</div>
+        <label class="toggle-row">
+          <span>3D OSM Buildings</span>
+          <input type="checkbox" id="chk-buildings" checked />
+        </label>
+        <label class="toggle-row">
+          <span>3D Elevation Terrain</span>
+          <input type="checkbox" id="chk-terrain" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Hero 3D Landmarks (Palace, Temples)</span>
+          <input type="checkbox" id="chk-landmarks" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Live Vehicles, Buses &amp; Boats</span>
+          <input type="checkbox" id="chk-simulation" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Traffic Signals (Live 3D)</span>
+          <input type="checkbox" id="chk-signals" checked />
+        </label>
+        <label class="toggle-row">
+          <span>9 Taluk &amp; District Borders</span>
+          <input type="checkbox" id="chk-taluks" checked />
+        </label>
+        <div class="slider-row">
+          <span>Terrain Exaggeration: <strong id="terrain-exag-val">1.6x</strong></span>
+          <input type="range" id="slider-terrain" min="1.0" max="3.0" step="0.2" value="1.6" />
+        </div>
+      </div>
+    </div>
+
+    <button class="layers-fab" id="btn-layers-toggle" title="Map Styles, 3D Terrain &amp; Simulation Settings">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+        <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+        <polyline points="2 17 12 22 22 17"/>
+        <polyline points="2 12 12 17 22 12"/>
+      </svg>
+      <span>Layers &amp; 3D</span>
+    </button>
+  </div>
+
+  <!-- Bottom-Right Google Maps Camera & Street-Level Controls -->
+  <div class="map-controls-dock">
+    <button class="ctrl-fab street-fab" id="btn-street-mode" title="Enter First-Person Street Drive / Walk Mode">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+        <circle cx="12" cy="5" r="2.2"/>
+        <path d="M15.5 9h-7a1.5 1.5 0 0 0-1.5 1.5V15h2v6h2v-5h2v5h2v-6h2v-4.5A1.5 1.5 0 0 0 15.5 9z"/>
+      </svg>
+      <span>Street Drive</span>
+    </button>
+
+    <div class="ctrl-group">
+      <button class="ctrl-btn" id="btn-district-fit" title="Zoom to Entire Mysuru District">District</button>
+      <button class="ctrl-btn" id="btn-toggle-3d" title="Toggle 3D Tilt / 2D Top-Down">3D</button>
+      <button class="ctrl-btn" id="btn-reset-north" title="Reset Compass North">N</button>
+      <button class="ctrl-btn" id="btn-zoom-in" title="Zoom In">+</button>
+      <button class="ctrl-btn" id="btn-zoom-out" title="Zoom Out">&minus;</button>
+    </div>
+  </div>
+
+  <!-- Street-Level First-Person Drive / Walk HUD -->
+  <div class="street-hud hidden" id="street-hud">
+    <div class="street-hud-left">
+      <div class="speedo-box">
+        <div class="speedo-val" id="street-speed">0</div>
+        <div class="speedo-unit">km/h</div>
+      </div>
+      <div class="street-meta">
+        <div class="street-mode-badge" id="street-mode-label">CAR DRIVE · FIRST-PERSON 3D</div>
+        <div class="street-loc" id="street-locality">Mysuru City Center · Elev 763 m</div>
+        <div class="street-hint">Use <strong>W A S D</strong> or <strong>Arrow Keys</strong> · <strong>Shift</strong> Boost · <strong>Space</strong> Brake · <strong>Q/E</strong> Look</div>
+      </div>
+    </div>
+
+    <div class="street-dpad">
+      <button class="dpad-btn" data-key="up" title="Accelerate Forward">&#9650;</button>
+      <div class="dpad-mid">
+        <button class="dpad-btn" data-key="left" title="Steer Left">&#9664;</button>
+        <button class="dpad-btn" data-key="down" title="Reverse / Back">&#9660;</button>
+        <button class="dpad-btn" data-key="right" title="Steer Right">&#9654;</button>
+      </div>
+    </div>
+
+    <div class="street-hud-actions">
+      <button class="street-switch-btn" id="btn-street-vehicle">Mode: Car</button>
+      <button class="street-exit-btn" id="btn-exit-street">Exit Street Mode</button>
+    </div>
+  </div>
+
+  <!-- Local Vendor Libraries (100% offline + file:// compatible) -->
+  <script src="vendor/maplibre-gl.js"></script>
+  <script src="vendor/three.min.js"></script>
+
+  <!-- App Modules -->
+  <script src="js/mysore-data.js"></script>
+  <script src="js/mysore-osm-data.js"></script>
+  <script src="js/mysore-signals.js"></script>
+  <script src="js/offline-world.js"></script>
+  <script src="js/landmarks-3d.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/routing.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
